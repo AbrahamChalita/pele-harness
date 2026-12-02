@@ -6,7 +6,7 @@ The protocol shell is the Pi sample in `google-research/ple` (`sample_submission
 
 ## Phase order
 
-`loop.py` walks one `Phase` value. The order is inventory, prune, register, compute, recompute, emit, then optimize only when `gate_optimize` returns `Allow`, then finish. A hard constraint that is open or failed, a recompute that is not `agree`, a missing declared path, or an empty hard register refuses optimize.
+`loop.py` walks one `Phase` value. The order is inventory, prune, register, compute, recompute, emit, then optimize only when `gate_optimize` returns `Allow`, then finish. A hard constraint that is open or failed, a recompute that is not `agree`, a missing declared path, or an empty hard register refuses optimize. A lower `_rev` or `-v` suffix in the same folder is dropped when a higher rank is present. The file stays on disk. Recompute cannot read `/tmp/pele/compute.py`.
 
 Compute and recompute run `python3` on `/tmp/pele/compute.py` and `/tmp/pele/recompute.py` inside the task container. The recompute script must not be a copy of the compute script.
 

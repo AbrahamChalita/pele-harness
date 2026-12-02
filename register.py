@@ -8,6 +8,10 @@ _SUPERSEDED = re.compile(
     r"superseded|obsolete|do[-_ ]?not[-_ ]?use|outdated|old[-_ ]rev|voided",
     re.IGNORECASE,
 )
+_REVISION = re.compile(
+    r"^(?P<stem>.+)[._-](?:rev|v)(?P<rank>[0-9A-Za-z]+)$",
+    re.IGNORECASE,
+)
 
 
 def role_for_path(path: str) -> FileRole:
@@ -16,8 +20,29 @@ def role_for_path(path: str) -> FileRole:
     return "active"
 
 
+def _revision(path: str) -> tuple[str, int] | None:
+    slash = path.rfind("/")
+    parent = path[:slash] if slash >= 0 else ""
+    name = path[slash + 1 :]
+    base, dot, ext = name.rpartition(".")
+    if not dot:
+        base, ext = name, ""
+    else:
+        ext = "." + ext
+    match = _REVISION.match(base)
+    if match is None:
+        return None
+    try:
+        rank = int(match.group("rank"), 36)
+    except ValueError:
+        return None
+    stem = match.group("stem")
+    family = f"{parent}/{stem}{ext}" if parent else f"{stem}{ext}"
+    return family, rank
+
+
 def inventory_from_paths(workdir: str, paths: list[str]) -> Inventory:
-    files = []
+    files: list[FileEntry] = []
     seen = set()
     for raw in paths:
         path = raw.strip()
@@ -25,6 +50,26 @@ def inventory_from_paths(workdir: str, paths: list[str]) -> Inventory:
             continue
         seen.add(path)
         files.append(FileEntry(path, role_for_path(path)))
+    grouped: dict[str, list[tuple[int, int]]] = {}
+    for index, item in enumerate(files):
+        if item.role != "active":
+            continue
+        parsed = _revision(item.path)
+        if parsed is None:
+            continue
+        family, rank = parsed
+        grouped.setdefault(family, []).append((rank, index))
+    drop = set()
+    for group in grouped.values():
+        best = max(rank for rank, _index in group)
+        for rank, index in group:
+            if rank < best:
+                drop.add(index)
+    if drop:
+        files = [
+            FileEntry(item.path, "superseded") if index in drop else item
+            for index, item in enumerate(files)
+        ]
     return Inventory(workdir, tuple(files))
 
 

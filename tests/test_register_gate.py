@@ -14,6 +14,7 @@ from gate import gate_optimize, preflight
 from loop import advance, next_phase
 from register import (
     close_recompute,
+    inventory_from_paths,
     mark_superseded,
     record_compute,
     record_recompute,
@@ -84,6 +85,27 @@ class RegisterTests(unittest.TestCase):
         self.assertEqual(closed.recompute, "pending")
         self.assertEqual(closed.constraints[0].status, "open")
 
+    def test_lower_revision_in_the_same_folder_is_dropped(self):
+        inventory = inventory_from_paths(
+            "/app",
+            [
+                "/app/dir/a_revA.txt",
+                "/app/dir/a_revB.txt",
+                "/app/dir/notes.txt",
+                "/app/other/a_revC.txt",
+                "/app/calc_rev2.py",
+                "/app/calc_rev10.py",
+            ],
+        )
+        roles = {item.path: item.role for item in inventory.files}
+        self.assertEqual(roles["/app/dir/a_revA.txt"], "superseded")
+        self.assertEqual(roles["/app/dir/a_revB.txt"], "active")
+        self.assertEqual(roles["/app/dir/notes.txt"], "active")
+        self.assertEqual(roles["/app/other/a_revC.txt"], "active")
+        self.assertEqual(roles["/app/calc_rev2.py"], "superseded")
+        self.assertEqual(roles["/app/calc_rev10.py"], "active")
+        self.assertEqual(len(inventory.files), 6)
+
     def test_whitespace_does_not_count_as_a_disagreement(self):
         register = record_recompute(
             record_compute(Register((_item(),), (), (), "pending"), "c1", "1.2"),
@@ -137,6 +159,13 @@ class GateTests(unittest.TestCase):
         moved = advance(world)
         self.assertIsInstance(moved, World)
         self.assertEqual(moved.phase, "finish")
+
+    def test_recompute_cannot_read_the_compute_script(self):
+        world = World("recompute", _inventory(), _ready(), 1)
+        denied = preflight(world, ToolCall("read_file", {"path": "/tmp/pele/compute.py"}))
+        self.assertIsInstance(denied, Deny)
+        allowed = preflight(world, ToolCall("read_file", {"path": "/app/spec.pdf"}))
+        self.assertIsInstance(allowed, Allow)
 
     def test_write_file_is_closed_while_inventory_runs(self):
         world = World(

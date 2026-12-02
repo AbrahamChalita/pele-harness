@@ -37,6 +37,10 @@ def preflight(world: World, call: ToolCall) -> GateDecision:
         return Deny(f"{call.name} is closed in {world.phase}")
     if call.name == "optimize":
         return gate_optimize(world.register)
+    if call.name == "read_file" and world.phase == "recompute":
+        path = str(call.args.get("path") or "")
+        if path == "/tmp/pele/compute.py":
+            return Deny("recompute cannot read the compute script")
     if call.name == "write_file":
         path = str(call.args.get("path") or "")
         if path in world.register.declared_paths and world.phase == "recompute":

@@ -172,6 +172,10 @@ def values_agree(compute: str, recompute: str) -> bool:
     return compute.strip() == recompute.strip()
 
 
+def scripts_independent(compute: str, recompute: str) -> bool:
+    return bool(compute.strip()) and compute.split() != recompute.split()
+
+
 def close_recompute(register: Register) -> Register:
     kept = []
     for item in register.constraints:

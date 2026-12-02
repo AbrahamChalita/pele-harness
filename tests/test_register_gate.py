@@ -10,7 +10,7 @@ from domain import (
     ToolCall,
     World,
 )
-from gate import gate_optimize, preflight
+from gate import gate_optimize, path_outcome, preflight
 from loop import advance, next_phase
 from register import (
     close_recompute,
@@ -18,6 +18,7 @@ from register import (
     mark_superseded,
     record_compute,
     record_recompute,
+    scripts_independent,
     upsert_constraint,
 )
 
@@ -85,6 +86,11 @@ class RegisterTests(unittest.TestCase):
         self.assertEqual(closed.recompute, "pending")
         self.assertEqual(closed.constraints[0].status, "open")
 
+    def test_a_copied_recompute_script_is_not_independent(self):
+        self.assertFalse(scripts_independent("print(1)\n", "print(1)\n"))
+        self.assertFalse(scripts_independent("   ", "print(1)\n"))
+        self.assertTrue(scripts_independent("print(1)\n", "print(2)\n"))
+
     def test_lower_revision_in_the_same_folder_is_dropped(self):
         inventory = inventory_from_paths(
             "/app",
@@ -136,6 +142,13 @@ class GateTests(unittest.TestCase):
         decision = gate_optimize(_ready(present=()))
         self.assertIsInstance(decision, Deny)
         self.assertIn("/app/out.csv", decision.reason)
+
+    def test_missing_declared_path_is_zero(self):
+        missing = Register((), ("/app/out.csv",), (), "agree")
+        self.assertEqual(path_outcome(missing), 0)
+        present = Register((), ("/app/out.csv",), ("/app/out.csv",), "agree")
+        self.assertEqual(path_outcome(present), 1)
+        self.assertEqual(path_outcome(Register((), (), (), "pending")), 0)
 
     def test_refuses_when_the_register_has_no_hard_constraint(self):
         register = Register((), ("/app/out.csv",), ("/app/out.csv",), "pending")

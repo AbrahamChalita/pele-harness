@@ -18,6 +18,7 @@ from register import (
     note_present,
     record_compute,
     record_recompute,
+    scripts_independent,
 )
 
 MODEL = os.environ.get("MODEL_NAME", "")
@@ -287,7 +288,7 @@ async def _ingest(session, world):
     if world.phase == "optimize":
         first = await _read_script(session, "/tmp/pele/compute.py")
         second = await _read_script(session, script)
-        if first.strip() and first.split() == second.split():
+        if first.strip() and not scripts_independent(first, second):
             register = world.register
             for item in register.constraints:
                 if item.kind == "hard" and item.compute is not None:
@@ -296,7 +297,7 @@ async def _ingest(session, world):
     elif field == "recompute":
         first = await _read_script(session, "/tmp/pele/compute.py")
         second = await _read_script(session, script)
-        if first.strip() and first.split() == second.split():
+        if not scripts_independent(first, second):
             await session.log("recompute script matches compute.py")
             return world
     result = await session.exec(

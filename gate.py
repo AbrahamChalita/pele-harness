@@ -24,6 +24,14 @@ def gate_optimize(register: Register) -> GateDecision:
     return Allow()
 
 
+def path_outcome(register: Register) -> int:
+    if not register.declared_paths:
+        return 0
+    if any(path not in register.present_paths for path in register.declared_paths):
+        return 0
+    return 1
+
+
 def combine(first: GateDecision, second: GateDecision) -> GateDecision:
     if isinstance(first, Deny):
         return first
